@@ -39,6 +39,7 @@
       <a class="btn btn2" id="webbtn" href="#">Im Browser öffnen</a>
     </div>
     <p class="muted" id="hint"></p>
+    <p class="muted" id="idzeile"></p>
   </section>
 
   <!-- Ansicht 1a: Benutzer-ID einmalig je Gerät -->
@@ -46,7 +47,7 @@
     <h1>Einmalig: Ihre Benutzer-ID</h1>
     <p class="muted">Die App braucht Ihre Nextcloud-Benutzer-ID. Sie wird nur auf diesem Gerät gespeichert und steht nicht im Link. Zu finden in der Weboberfläche unter „Dateien-Einstellungen“ → WebDAV: …/remote.php/dav/files/<b>BENUTZER-ID</b>/</p>
     <label for="setupU">Benutzer-ID</label>
-    <input id="setupU" autocapitalize="off" autocomplete="username" spellcheck="false">
+    <input id="setupU" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="z. B. T.Yueksel@ltg.hessen.de">
     <div class="btns"><button id="setupOk" type="button">Speichern und öffnen</button></div>
   </section>
 
@@ -83,11 +84,23 @@
 
   const q = new URLSearchParams(location.search);
   const f = q.get("f"), s = (q.get("s") || DEFAULT_SERVER).replace(/\/+$/, "");
-  const ladeId = () => { try { return localStorage.getItem("nc_user") || ""; } catch (e) { return ""; } };
-  const merkeId = v => { try { localStorage.setItem("nc_user", v); } catch (e) {} };
+  // ID bereinigen: %40 und andere URL-Kodierung zurückwandeln, Leerraum und Anführungszeichen weg.
+  const sauber = v => {
+    let t = String(v || "").trim().replace(/^["'\s]+|["'\s]+$/g, "");
+    for (let i = 0; i < 3 && /%[0-9a-f]{2}/i.test(t); i++) {
+      try { t = decodeURIComponent(t); } catch (e) { break; }
+    }
+    return t;
+  };
+  const ladeId = () => { try { return sauber(localStorage.getItem("nc_user")); } catch (e) { return ""; } };
+  const merkeId = v => { try { localStorage.setItem("nc_user", sauber(v)); } catch (e) {} };
   // u= im Link (ältere Links) wird übernommen und für dieses Gerät gemerkt.
-  let u = q.get("u") || "";
+  let u = sauber(q.get("u"));
   if (u) merkeId(u); else u = ladeId();
+  if (u) merkeId(u);   // bereits gespeicherte, falsch kodierte ID gleich berichtigt ablegen
+  // ?reset=1 oder Knopf „Benutzer-ID ändern“: gespeicherte ID löschen und neu abfragen
+  const idLoeschen = () => { try { localStorage.removeItem("nc_user"); } catch (e) {} };
+  if (q.get("reset")) { idLoeschen(); u = ""; }
 
   if (!q.get("u") && !f) {
     // ---- Baukasten ----
@@ -116,7 +129,7 @@
     // ---- Erstes Mal auf diesem Gerät: ID abfragen ----
     $("setup").hidden = false;
     $("setupOk").addEventListener("click", () => {
-      const v = $("setupU").value.trim();
+      const v = sauber($("setupU").value);
       if (!v) return;
       merkeId(v);
       location.reload();
@@ -127,6 +140,13 @@
     const app = "nextcloud://open-file?user=" + encodeURIComponent(u)
               + "&link=" + encodeURIComponent(web);
     $("open").hidden = false;
+    if (u) {
+      $("idzeile").textContent = "Benutzer-ID auf diesem Gerät: " + u + " – ";
+      const a = document.createElement("a");
+      a.href = location.pathname + "?reset=1&f=" + f;
+      a.textContent = "ändern";
+      $("idzeile").appendChild(a);
+    }
     $("appbtn").href = app;
     $("webbtn").href = web;
     if (isIOS) {

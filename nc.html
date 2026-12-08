@@ -137,8 +137,10 @@
   } else {
     // ---- Öffnen ----
     const web = s + "/index.php/f/" + f;
+    // Die Nextcloud-iOS-App (open-file) verlangt link == <Server>/f/<Nummer> ohne /index.php
+    // und dieselbe Benutzer-ID wie im App-Konto; sonst meldet sie „Konto nicht verfügbar“.
     const app = "nextcloud://open-file?user=" + encodeURIComponent(u)
-              + "&link=" + encodeURIComponent(web);
+              + "&link=" + encodeURIComponent(s + "/f/" + f);
     $("open").hidden = false;
     if (u) {
       $("idzeile").textContent = "Benutzer-ID auf diesem Gerät: " + u + " – ";
